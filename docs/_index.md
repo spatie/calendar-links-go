@@ -1,6 +1,6 @@
 ---
 title: v1
-slogan: {{description_quoted}}
-githubUrl: https://github.com/{{owner}}/{{repository}}
+slogan: "Generate add-to-calendar links for Google, Yahoo, Outlook and iCal"
+githubUrl: https://github.com/spatie/calendar-links-go
 branch: main
 ---

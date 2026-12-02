@@ -18,17 +18,6 @@ jobs:
         with:
           go-version: '1.27.x'
           cache: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.11'
-      - name: Test template configuration
-        if: hashFiles('configure.py') != ''
-        run: python -m unittest discover -s tests -v
-      - name: Configure sample
-        if: hashFiles('configure.py') != ''
-        run: |
-          python configure.py --repository sample-go --package-name sample --description "A Go package by Spatie"
-          go mod tidy
       - name: Verify module files
         shell: bash
         run: |

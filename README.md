@@ -1,14 +1,36 @@
-# {{description}}
+# Generate add-to-calendar links for Google, Yahoo, Outlook and iCal
 
-[![Latest version](https://img.shields.io/github/v/release/{{owner}}/{{repository}}?style=flat-square)](https://github.com/{{owner}}/{{repository}}/releases)
-[![Tests](https://img.shields.io/github/actions/workflow/status/{{owner}}/{{repository}}/ci.yml?branch=main&style=flat-square)](https://github.com/{{owner}}/{{repository}}/actions/workflows/ci.yml)
-[![Go Reference](https://pkg.go.dev/badge/github.com/{{owner}}/{{repository}}.svg)](https://pkg.go.dev/github.com/{{owner}}/{{repository}})
+[![Latest version](https://img.shields.io/github/v/release/spatie/calendar-links-go?style=flat-square)](https://github.com/spatie/calendar-links-go/releases)
+[![Tests](https://img.shields.io/github/actions/workflow/status/spatie/calendar-links-go/ci.yml?branch=main&style=flat-square)](https://github.com/spatie/calendar-links-go/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/spatie/calendar-links-go.svg)](https://pkg.go.dev/github.com/spatie/calendar-links-go)
 
-{{description}}
+Using this package, you can generate links to add events to calendar systems. Here's a quick example:
+
+```go
+zone, err := time.LoadLocation("Europe/Brussels")
+if err != nil {
+	return err
+}
+link, err := calendarlinks.New("Birthday party",
+	time.Date(2027, 3, 15, 10, 0, 0, 0, zone),
+	time.Date(2027, 3, 15, 17, 0, 0, 0, zone))
+if err != nil {
+	return err
+}
+fmt.Println(link.Google())
+```
+
+This outputs:
+
+```text
+https://calendar.google.com/calendar/render?action=TEMPLATE&dates=20270315T100000/20270315T170000&ctz=Europe/Brussels&text=Birthday+party
+```
+
+Import `github.com/spatie/calendar-links-go` as `calendarlinks`, alongside `fmt` and `time`. Google, Yahoo, Outlook and Office 365 links are supported, along with ICS files for Apple Calendar and other clients. There are no external dependencies.
 
 ## Support us
 
-[<img src="https://spatie.be/github-ad-image/{{repository}}.jpg" alt="Support Spatie's open source work" width="419px" />](https://spatie.be/github-ad-click/{{repository}})
+[<img src="https://spatie.be/github-ad-image/calendar-links-go.jpg" alt="Support Spatie's open source work" width="419px" />](https://spatie.be/github-ad-click/calendar-links-go)
 
 We invest a lot of resources into creating [best in class open source packages](https://spatie.be/open-source). You can support us by [buying one of our paid products](https://spatie.be/open-source/support-us).
 
@@ -16,23 +38,31 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 
 ## Installation
 
-Requires Go 1.27 or newer. After the first release:
+Requires Go 1.27 or newer:
 
 ```sh
-go get github.com/{{owner}}/{{repository}}@v0.1.0
+go get github.com/spatie/calendar-links-go@v0.1.0
 ```
-
-During development, use `go work init . ../{{repository}}` from a neighboring application instead of committing a local `replace` directive.
 
 ## Usage
 
 ```go
-import "github.com/{{owner}}/{{repository}}"
+link.Description = "A full day of hands-on testing. Bring a laptop."
+link.Address = "Samberstraat 69D, 2060 Antwerp, Belgium"
 
-greeting := {{package_name}}.Greet("Freek")
+fmt.Println(link.Google())
+fmt.Println(link.Yahoo())
+fmt.Println(link.WebOutlook())
+fmt.Println(link.WebOffice())
+
+body, err := link.FormatWith(calendarlinks.ICS{Format: calendarlinks.FormatFile})
+if err != nil {
+	return err
+}
+fmt.Println(body)
 ```
 
-See the [documentation](https://spatie.be/docs/{{repository}}/v1/introduction).
+All documentation is available [on our documentation site](https://spatie.be/docs/calendar-links-go/v1/introduction) and in [`docs/`](docs). It covers all-day events, separate endpoint timezones, guests, recurring events, reminders and custom generators.
 
 ## Testing
 
@@ -48,14 +78,15 @@ Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed re
 
 Please see [CONTRIBUTING](CONTRIBUTING.md) for details. Coding agents should read [AGENTS.md](AGENTS.md) and load the relevant skills in `.agents/skills/`.
 
-## Security Vulnerabilities
+## Security vulnerabilities
 
 Please review [our security policy](SECURITY.md) on how to report security vulnerabilities.
 
 ## Credits
 
+- [Sebastian De Deyne](https://github.com/sebastiandedeyne)
 - [Freek Van der Herten](https://github.com/freekmurze)
-- [All Contributors](https://github.com/{{owner}}/{{repository}}/graphs/contributors)
+- [All contributors](https://github.com/spatie/calendar-links-go/graphs/contributors)
 
 ## License
 

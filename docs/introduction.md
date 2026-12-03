@@ -6,17 +6,20 @@ weight: 1
 Using this package, you can generate links to add events to calendar systems. Here's a quick example:
 
 ```go
-zone, err := time.LoadLocation("Europe/Brussels")
-if err != nil {
-	return err
+func showCalendarLink() error {
+	zone, err := time.LoadLocation("Europe/Brussels")
+	if err != nil {
+		return err
+	}
+	link, err := calendarlinks.New("Birthday party",
+		time.Date(2027, 3, 15, 10, 0, 0, 0, zone),
+		time.Date(2027, 3, 15, 17, 0, 0, 0, zone))
+	if err != nil {
+		return err
+	}
+	fmt.Println(link.Google())
+	return nil
 }
-link, err := calendarlinks.New("Birthday party",
-	time.Date(2027, 3, 15, 10, 0, 0, 0, zone),
-	time.Date(2027, 3, 15, 17, 0, 0, 0, zone))
-if err != nil {
-	return err
-}
-fmt.Println(link.Google())
 ```
 
 This will output:
@@ -25,7 +28,7 @@ This will output:
 https://calendar.google.com/calendar/render?action=TEMPLATE&dates=20270315T100000/20270315T170000&ctz=Europe/Brussels&text=Birthday+party
 ```
 
-These snippets run inside a function returning `error`. Import `fmt`, `time`, and `calendarlinks "github.com/spatie/calendar-links-go"`.
+Import `fmt`, `time`, and `calendarlinks "github.com/spatie/calendar-links-go"`.
 
 Give both dates an explicit timezone, as above. The `ctz` parameter is taken from the start date.
 

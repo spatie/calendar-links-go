@@ -7,17 +7,20 @@
 Using this package, you can generate links to add events to calendar systems. Here's a quick example:
 
 ```go
-zone, err := time.LoadLocation("Europe/Brussels")
-if err != nil {
-	return err
+func showCalendarLink() error {
+	zone, err := time.LoadLocation("Europe/Brussels")
+	if err != nil {
+		return err
+	}
+	link, err := calendarlinks.New("Birthday party",
+		time.Date(2027, 3, 15, 10, 0, 0, 0, zone),
+		time.Date(2027, 3, 15, 17, 0, 0, 0, zone))
+	if err != nil {
+		return err
+	}
+	fmt.Println(link.Google())
+	return nil
 }
-link, err := calendarlinks.New("Birthday party",
-	time.Date(2027, 3, 15, 10, 0, 0, 0, zone),
-	time.Date(2027, 3, 15, 17, 0, 0, 0, zone))
-if err != nil {
-	return err
-}
-fmt.Println(link.Google())
 ```
 
 This outputs:
@@ -47,19 +50,22 @@ go get github.com/spatie/calendar-links-go@v0.1.0
 ## Usage
 
 ```go
-link.Description = "A full day of hands-on testing. Bring a laptop."
-link.Address = "Samberstraat 69D, 2060 Antwerp, Belgium"
+func showCalendarFormats(link *calendarlinks.Link) error {
+	link.Description = "A full day of hands-on testing. Bring a laptop."
+	link.Address = "Samberstraat 69D, 2060 Antwerp, Belgium"
 
-fmt.Println(link.Google())
-fmt.Println(link.Yahoo())
-fmt.Println(link.WebOutlook())
-fmt.Println(link.WebOffice())
+	fmt.Println(link.Google())
+	fmt.Println(link.Yahoo())
+	fmt.Println(link.WebOutlook())
+	fmt.Println(link.WebOffice())
 
-body, err := link.FormatWith(calendarlinks.ICS{Format: calendarlinks.FormatFile})
-if err != nil {
-	return err
+	body, err := link.FormatWith(calendarlinks.ICS{Format: calendarlinks.FormatFile})
+	if err != nil {
+		return err
+	}
+	fmt.Println(body)
+	return nil
 }
-fmt.Println(body)
 ```
 
 All documentation is available [on our documentation site](https://spatie.be/docs/calendar-links-go/v1/introduction) and in [`docs/`](docs). It covers all-day events, separate endpoint timezones, guests, recurring events, reminders and custom generators.

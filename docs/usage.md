@@ -4,47 +4,50 @@ weight: 3
 ---
 
 ```go
-zone, err := time.LoadLocation("Europe/Brussels")
-if err != nil {
-	return err
+func showCalendarFormats() error {
+	zone, err := time.LoadLocation("Europe/Brussels")
+	if err != nil {
+		return err
+	}
+	from := time.Date(2027, 3, 15, 10, 0, 0, 0, zone)
+	to := time.Date(2027, 3, 15, 17, 0, 0, 0, zone)
+	link, err := calendarlinks.New("Birthday party", from, to)
+	if err != nil {
+		return err
+	}
+	link.Description = "A full day of hands-on testing. Bring a laptop."
+	link.Address = "Samberstraat 69D, 2060 Antwerp, Belgium"
+
+	// A link that creates the event on Google calendar
+	fmt.Println(link.Google())
+
+	// A link that creates the event on Yahoo calendar
+	fmt.Println(link.Yahoo())
+
+	// A link that creates the event on outlook.live.com
+	fmt.Println(link.WebOutlook())
+
+	// A link that creates the event on outlook.cloud.microsoft
+	fmt.Println(link.WebOffice())
+
+	// A data URI holding an ICS file, for iCal, Apple Calendar and Outlook
+	uri, err := link.ICS()
+	if err != nil {
+		return err
+	}
+	fmt.Println(uri)
+
+	// The raw ICS body instead of a data URI, to attach to an email as a file
+	body, err := link.FormatWith(calendarlinks.ICS{Format: calendarlinks.FormatFile})
+	if err != nil {
+		return err
+	}
+	fmt.Println(body)
+	return nil
 }
-from := time.Date(2027, 3, 15, 10, 0, 0, 0, zone)
-to := time.Date(2027, 3, 15, 17, 0, 0, 0, zone)
-link, err := calendarlinks.New("Birthday party", from, to)
-if err != nil {
-	return err
-}
-link.Description = "A full day of hands-on testing. Bring a laptop."
-link.Address = "Samberstraat 69D, 2060 Antwerp, Belgium"
-
-// A link that creates the event on Google calendar
-fmt.Println(link.Google())
-
-// A link that creates the event on Yahoo calendar
-fmt.Println(link.Yahoo())
-
-// A link that creates the event on outlook.live.com
-fmt.Println(link.WebOutlook())
-
-// A link that creates the event on outlook.cloud.microsoft
-fmt.Println(link.WebOffice())
-
-// A data URI holding an ICS file, for iCal, Apple Calendar and Outlook
-uri, err := link.ICS()
-if err != nil {
-	return err
-}
-fmt.Println(uri)
-
-// The raw ICS body instead of a data URI, to attach to an email as a file
-body, err := link.FormatWith(calendarlinks.ICS{Format: calendarlinks.FormatFile})
-if err != nil {
-	return err
-}
-fmt.Println(body)
 ```
 
-These snippets run inside a function returning `error`. Import `fmt`, `time`, and `calendarlinks "github.com/spatie/calendar-links-go"`. Later examples reuse `link`, `from` and `zone` from above.
+Import `fmt`, `time`, and `calendarlinks "github.com/spatie/calendar-links-go"`. Later snippets show code to use inside an error-returning function with a configured `link`, `from` and `zone` as above.
 
 `Google()` produces:
 

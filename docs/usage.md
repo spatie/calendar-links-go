@@ -47,7 +47,7 @@ func showCalendarFormats() error {
 }
 ```
 
-Import `fmt`, `time`, and `calendarlinks "github.com/spatie/calendar-links-go"`. Later snippets show code to use inside an error-returning function with a configured `link`, `from` and `zone` as above.
+Import `fmt`, `time`, and `calendarlinks "github.com/spatie/calendar-links-go"`.
 
 `Google()` produces:
 
@@ -78,43 +78,49 @@ END:VCALENDAR
 Use `NewAllDay()` for a number of days, or `NewAllDayRange()` for inclusive start and end dates. The stored end is exclusive, as calendar services expect.
 
 ```go
-holiday, err := calendarlinks.NewAllDay("Holiday", from, 5)
-if err != nil {
-	return err
-}
-fmt.Println(holiday.Google())
+func allDayEvents(from time.Time, zone *time.Location) error {
+	holiday, err := calendarlinks.NewAllDay("Holiday", from, 5)
+	if err != nil {
+		return err
+	}
+	fmt.Println(holiday.Google())
 
-holiday, err = calendarlinks.NewAllDayRange("Holiday",
-	time.Date(2027, 3, 15, 0, 0, 0, 0, zone),
-	time.Date(2027, 3, 19, 0, 0, 0, 0, zone))
-if err != nil {
-	return err
+	holiday, err = calendarlinks.NewAllDayRange("Holiday",
+		time.Date(2027, 3, 15, 0, 0, 0, 0, zone),
+		time.Date(2027, 3, 19, 0, 0, 0, 0, zone))
+	if err != nil {
+		return err
+	}
+	fmt.Println(holiday.Google())
+	return nil
 }
-fmt.Println(holiday.Google())
 ```
 
-An all-day event has calendar dates, not instants. `NewAllDayRange()` reads the date each caller wrote, without gaining or losing a day through timezone conversion. It discards clock times. `NewAllDay()` keeps the start's clock time internally, matching PHP's day-count factory. Both advance calendar days rather than adding 24-hour durations, so daylight saving does not change the requested dates. Zero or negative day counts return `ErrInvalidDayCount`.
+Both constructors advance calendar days rather than adding 24-hour durations, so daylight saving does not change the requested dates. Zero or negative day counts return an error.
 
 ## Separate start and end timezones
 
 Most events start and end in the same place. Some do not, and a flight is the obvious case. Pass a date in each zone and the difference is kept:
 
 ```go
-tokyo, err := time.LoadLocation("Asia/Tokyo")
-if err != nil {
-	return err
+func flightLink() error {
+	tokyo, err := time.LoadLocation("Asia/Tokyo")
+	if err != nil {
+		return err
+	}
+	losAngeles, err := time.LoadLocation("America/Los_Angeles")
+	if err != nil {
+		return err
+	}
+	flight, err := calendarlinks.New("NH 106 Tokyo to Los Angeles",
+		time.Date(2027, 3, 15, 9, 0, 0, 0, tokyo),
+		time.Date(2027, 3, 15, 9, 30, 0, 0, losAngeles))
+	if err != nil {
+		return err
+	}
+	fmt.Println(flight.Google())
+	return nil
 }
-losAngeles, err := time.LoadLocation("America/Los_Angeles")
-if err != nil {
-	return err
-}
-flight, err := calendarlinks.New("NH 106 Tokyo to Los Angeles",
-	time.Date(2027, 3, 15, 9, 0, 0, 0, tokyo),
-	time.Date(2027, 3, 15, 9, 30, 0, 0, losAngeles))
-if err != nil {
-	return err
-}
-fmt.Println(flight.Google())
 ```
 
 Google names each end with `stz` and `etz`, which take priority over `ctz`, so `ctz` is left out:
@@ -133,27 +139,30 @@ DTEND;TZID=America/Los_Angeles:20270315T093000
 
 `DTStamp` stays in UTC, as RFC 5545 requires. Each zone named this way also gets its own `VTIMEZONE` component, placed before the event and holding the offsets in force around it, so the file stands on its own for a client that does not resolve bare IANA names, such as older Outlook desktop.
 
-The component lists every change the zone makes in the year either side of the event. The last change of each kind carries a yearly recurrence rule whenever the zone repeats it on a fixed weekday of a fixed month. Six later years are checked before writing a rule. A zone that moves its clocks on dates that do not repeat that way, such as Africa/Casablanca's Ramadan changes, is written without a guessed rule. There the listed window is all a client has to go on.
+The component lists every change the zone makes in the year either side of the event. The last change of each kind carries a yearly recurrence rule whenever the zone repeats it on a fixed weekday of a fixed month. A zone that moves its clocks on dates that do not repeat that way, such as Africa/Casablanca's Ramadan changes, is written without a guessed rule. There the listed window is all a client has to go on.
 
 To retain named timezones even when both endpoints share a zone, use `ICSWithTimezones()` or set `WithTimezones` on the generator:
 
 ```go
-uri, err := link.ICSWithTimezones()
-if err != nil {
-	return err
-}
-fmt.Println(uri)
+func namedTimezones(link *calendarlinks.Link) error {
+	uri, err := link.ICSWithTimezones()
+	if err != nil {
+		return err
+	}
+	fmt.Println(uri)
 
-rule := "FREQ=WEEKLY"
-body, err := link.FormatWith(calendarlinks.ICS{
-	Options: calendarlinks.ICSOptions{RRule: &rule},
-	Format: calendarlinks.FormatFile,
-	WithTimezones: true,
-})
-if err != nil {
-	return err
+	rule := "FREQ=WEEKLY"
+	body, err := link.FormatWith(calendarlinks.ICS{
+		Options:       calendarlinks.ICSOptions{RRule: &rule},
+		Format:        calendarlinks.FormatFile,
+		WithTimezones: true,
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Println(body)
+	return nil
 }
-fmt.Println(body)
 ```
 
 It names resolvable zones including `UTC` and regions without daylight saving such as `Asia/Tokyo`. All-day events remain date-only. Other calendar generators are unaffected.
@@ -162,25 +171,28 @@ Both ends must be resolvable. If either one is not, the pair is written in UTC t
 
 `ICSWithTimezones()` has one additional fallback. When either endpoint is the second occurrence of a repeated local time after clocks move backward, both endpoints are written in UTC without `VTIMEZONE`. RFC 5545 interprets a local time with `TZID` as the first occurrence, so naming the zone there would change the supplied instant. This applies to half-hour and date-line rollbacks too. A recurrence using this fallback repeats in UTC, not local wall time. The default `ICS()` preserves PHP's legacy policy, including for repeated times.
 
-`link.To()` is normalized into `link.From()`'s zone, so the two are directly comparable. The original zones are available through `FromTimezone()` and `ToTimezone()`. Equal offsets alone do not collapse two places such as London and Lisbon. A plain offset matching a named zone does not need a second timezone name.
+`link.To()` is normalized into `link.From()`'s zone, so the two are directly comparable. The original zones are available through `FromTimezone()` and `ToTimezone()`.
 
 ## Guests
 
 Every generator can invite guests, with a required or optional role:
 
 ```go
-if err := link.AddGuest("freek@example.com", false); err != nil {
-	return err
-}
-if err := link.AddGuests([]string{"ruben@example.com", "alex@example.com"}, false); err != nil {
-	return err
-}
-if err := link.AddGuest("willem@example.com", true); err != nil {
-	return err
+func inviteGuests(link *calendarlinks.Link) error {
+	if err := link.AddGuest("freek@example.com", false); err != nil {
+		return err
+	}
+	if err := link.AddGuests([]string{"ruben@example.com", "alex@example.com"}, false); err != nil {
+		return err
+	}
+	if err := link.AddGuest("willem@example.com", true); err != nil {
+		return err
+	}
+	return nil
 }
 ```
 
-An address that is already on the list is ignored, compared without regard to case, so the first spelling and role you gave a guest are the ones that are kept. `AddGuests()` validates the entire batch before adding anyone. `Guests()` returns a copy of the guest list.
+An address that is already on the list is ignored, compared without regard to case, so the first spelling and role you gave a guest are the ones that are kept.
 
 Each service spells the same thing differently:
 
@@ -198,7 +210,9 @@ Only plain ASCII email addresses are accepted. Display names and quoted local pa
 `Yahoo()` takes extra query parameters:
 
 ```go
-fmt.Println(link.Yahoo(calendarlinks.Parameter{Key: "TYPE", Value: "7"}))
+func birthdayCharm(link *calendarlinks.Link) string {
+	return link.Yahoo(calendarlinks.Parameter{Key: "TYPE", Value: "7"})
+}
 ```
 
 `TYPE` picks the event charm, as a zero based index into Yahoo's list of 17 charms. `0` is General, `7` is Birthday, and `13` is Phone.
@@ -214,25 +228,28 @@ A multi-day all-day event is composed as a timed event that runs from midnight o
 `ICSOptions` holds properties that are written into the file as RFC 5545 values:
 
 ```go
-uid := "workshop-2027-03-15"
-eventURL := "https://example.com/events/birthday-party"
-rule := "FREQ=WEEKLY;BYDAY=MO,WE,FR"
-reminderDescription := "The workshop starts in 15 minutes"
-body, err := link.FormatWith(calendarlinks.ICS{
-	Options: calendarlinks.ICSOptions{
-		UID: &uid,
-		URL: &eventURL,
-		RRule: &rule,
-		Transparency: "TRANSPARENT",
-		Class: "PRIVATE",
-		Reminder: &calendarlinks.Reminder{Description: &reminderDescription},
-	},
-	Format: calendarlinks.FormatFile,
-})
-if err != nil {
-	return err
+func icsOptions(link *calendarlinks.Link) error {
+	uid := "workshop-2027-03-15"
+	eventURL := "https://example.com/events/birthday-party"
+	rule := "FREQ=WEEKLY;BYDAY=MO,WE,FR"
+	reminderDescription := "The workshop starts in 15 minutes"
+	body, err := link.FormatWith(calendarlinks.ICS{
+		Options: calendarlinks.ICSOptions{
+			UID:          &uid,
+			URL:          &eventURL,
+			RRule:        &rule,
+			Transparency: "TRANSPARENT",
+			Class:        "PRIVATE",
+			Reminder:     &calendarlinks.Reminder{Description: &reminderDescription},
+		},
+		Format: calendarlinks.FormatFile,
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Println(body)
+	return nil
 }
-fmt.Println(body)
 ```
 
 | Option | What it does | Specification |
@@ -250,21 +267,24 @@ fmt.Println(body)
 `DTStamp` defaults to the event start rather than the moment the file is written, so the same `Link` always produces the same bytes and output stays cacheable. Pass your own value for revision semantics when importing the same `UID` twice:
 
 ```go
-uid := "workshop-2027-03-15"
-stamp := time.Now()
-body, err := link.FormatWith(calendarlinks.ICS{
-	Options: calendarlinks.ICSOptions{UID: &uid, DTStamp: &stamp},
-	Format: calendarlinks.FormatFile,
-})
-if err != nil {
-	return err
+func revisedEvent(link *calendarlinks.Link) error {
+	uid := "workshop-2027-03-15"
+	stamp := time.Now()
+	body, err := link.FormatWith(calendarlinks.ICS{
+		Options: calendarlinks.ICSOptions{UID: &uid, DTStamp: &stamp},
+		Format:  calendarlinks.FormatFile,
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Println(body)
+	return nil
 }
-fmt.Println(body)
 ```
 
 `URL` and `RRule` are written verbatim, so they must be valid UTF-8 without control characters. `Transparency`, `Class` and `MicrosoftBusyStatus` take one of the ASCII tokens listed above in any case, and are written upper-cased. Empty token strings omit the property. `Class` deliberately accepts only those three, not the extension tokens RFC 5545 also permits. Invalid values return an error wrapping `ErrInvalidOption` when generating.
 
-Route user-supplied text through the title argument, `Description` and `Address`, which are escaped for you. HTML tags are stripped from the ICS description, leaving their text and entities intact. Web calendar descriptions retain HTML. ICS TEXT values escape backslashes, commas, semicolons and newlines. Content lines fold at 75 octets without splitting a UTF-8 character, and end in CRLF.
+Route user-supplied text through the title argument, `Description` and `Address`, which are escaped for you.
 
 Pointer options distinguish an absent property from an explicitly empty value. `Reminder.Time` is an absolute instant. Its absence uses a relative trigger fifteen minutes before the event. Dates and reminders are typed, so a misspelled type fails to compile rather than silently producing the default alarm.
 
@@ -287,53 +307,60 @@ Recurring events with `WithTimezones: true` in `UTC` and fixed-offset regions su
 The generators cover the options that at least two services share. Everything else is deliberately left to custom generators. The ICS generator has two hooks for exactly that:
 
 ```go
-generator := calendarlinks.ICS{
-	Format: calendarlinks.FormatFile,
-	CalendarProperties: func(event *calendarlinks.Link) []string {
-		return []string{"X-WR-CALNAME:" + calendarlinks.EscapeText(event.Title())}
-	},
-	EventProperties: func(event *calendarlinks.Link) []string {
-		return []string{
-			"CATEGORIES:" + calendarlinks.EscapeText("Workshops"),
-			"STATUS:CONFIRMED",
-		}
-	},
+func customICS(link *calendarlinks.Link) error {
+	generator := calendarlinks.ICS{
+		Format: calendarlinks.FormatFile,
+		CalendarProperties: func(event *calendarlinks.Link) []string {
+			return []string{"X-WR-CALNAME:" + calendarlinks.EscapeText(event.Title())}
+		},
+		EventProperties: func(event *calendarlinks.Link) []string {
+			return []string{
+				"CATEGORIES:" + calendarlinks.EscapeText("Workshops"),
+				"STATUS:CONFIRMED",
+			}
+		},
+	}
+	body, err := link.FormatWith(generator)
+	if err != nil {
+		return err
+	}
+	fmt.Println(body)
+	return nil
 }
-body, err := link.FormatWith(generator)
-if err != nil {
-	return err
-}
-fmt.Println(body)
 ```
 
-`CalendarProperties` adds properties at the `VCALENDAR` level, before timezone components. `EventProperties` adds them inside the event, before the alarm. Supply complete, already escaped property lines, not nested components. Use `EscapeText()` for TEXT values. These hooks return trusted generator output and are not a place for unchecked user input.
+`CalendarProperties` adds properties at the `VCALENDAR` level. `EventProperties` adds them inside the event. Supply complete property lines and use `EscapeText()` for text values.
 
 `WebGenerator` can target another endpoint with `BaseURL`, append ordered `Parameters`, and override value escaping with `EncodeValue`. `Encode(value, true)` matches Google's form encoding, while `Encode(value, false)` matches Yahoo and Outlook's percent encoding. For example:
 
 ```go
-url, err := link.FormatWith(calendarlinks.WebGenerator{
-	Service: calendarlinks.Yahoo,
-	BaseURL: "https://calendar.example/?v=60",
-	Parameters: []calendarlinks.Parameter{{Key: "TYPE", Value: "7"}},
-})
-if err != nil {
-	return err
+func customEndpoint(link *calendarlinks.Link) error {
+	url, err := link.FormatWith(calendarlinks.WebGenerator{
+		Service:    calendarlinks.Yahoo,
+		BaseURL:    "https://calendar.example/?v=60",
+		Parameters: []calendarlinks.Parameter{{Key: "TYPE", Value: "7"}},
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Println(url)
+	return nil
 }
-fmt.Println(url)
 ```
 
 A completely custom generator only needs to implement `Generate(*Link) (string, error)`. Functions can use `GeneratorFunc`:
 
 ```go
-result, err := link.FormatWith(calendarlinks.GeneratorFunc(func(event *calendarlinks.Link) (string, error) {
-	return "event:" + event.Title(), nil
-}))
-if err != nil {
-	return err
+func customGenerator(link *calendarlinks.Link) error {
+	result, err := link.FormatWith(calendarlinks.GeneratorFunc(func(event *calendarlinks.Link) (string, error) {
+		return "event:" + event.Title(), nil
+	}))
+	if err != nil {
+		return err
+	}
+	fmt.Println(result)
+	return nil
 }
-fmt.Println(result)
 ```
 
-Generators receive the whole event through exported accessors. Compose a built-in generator and post-process its output, or replace it entirely. Go interfaces and hooks replace PHP subclassing. Errors from custom generators are returned unchanged.
-
-Configure links and generators before sharing them. Concurrent rendering is safe when no caller mutates the link, its generator options or state captured by custom hooks.
+Go interfaces and hooks replace PHP subclassing. You can use a built-in generator inside your implementation or replace it entirely.

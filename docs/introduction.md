@@ -34,9 +34,7 @@ Give both dates an explicit timezone, as above. The `ctz` parameter is taken fro
 
 Name a place (`Europe/Brussels`, or an alias of one such as `Japan` or `US/Pacific`) rather than an offset. Neither an offset nor an abbreviation gives a calendar service a place to resolve. The same goes for the IANA entries that stand for no place, including POSIX rule sets such as `EST` and `MST7MDT`, other spellings of UTC, and the whole `Etc/` family. Those timed events are written in UTC instead, so they land at the right instant everywhere, but the calendar has no zone to follow when daylight saving rules change. Pass `time.UTC`, not `Etc/UTC`, when you want a UTC endpoint alongside a named zone.
 
-Dates use Go's `time.Time`. Use `time.LoadLocation` to load named zones and `time.Date` or `time.ParseInLocation` to construct local dates. `time.Parse(time.RFC3339, ...)` preserves the offset, but an offset alone does not identify a region. For a repeated local time, parse an explicit RFC 3339 offset and call `.In(zone)` to choose the intended instant. Go's `time.Date` does not guarantee which occurrence it picks.
-
-Do not assign a region's name to `time.FixedZone`. It is a fixed offset, not that region's timezone rules. `time.Local` is also not a portable calendar timezone. Use an explicitly loaded IANA location instead.
+Dates use Go's `time.Time`. Use `time.LoadLocation` for named zones, not `time.FixedZone`, which only describes an offset. For a repeated local time, parse an explicit RFC 3339 offset and call `.In(zone)` to choose the intended instant.
 
 If you follow that link and are authenticated with Google, you'll see a screen to add the event to your calendar.
 

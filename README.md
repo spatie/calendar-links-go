@@ -68,7 +68,19 @@ func showCalendarFormats(link *calendarlinks.Link) error {
 }
 ```
 
-All documentation is available [on our documentation site](https://spatie.be/docs/calendar-links-go/v1/introduction) and in [`docs/`](docs). It covers all-day events, separate endpoint timezones, guests, recurring events, reminders and custom generators.
+All documentation is available [on our documentation site](https://spatie.be/docs/calendar-links-go/v1/introduction) and in [`docs/`](docs).
+
+### All-day events
+
+You can create an all-day event for a number of days:
+
+```go
+func holiday(from time.Time) (*calendarlinks.Link, error) {
+	return calendarlinks.NewAllDay("Holiday", from, 5)
+}
+```
+
+Use `NewAllDayRange` to pass inclusive start and end dates instead.
 
 ## Testing
 
